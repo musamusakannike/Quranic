@@ -1,10 +1,11 @@
 import React, { useMemo, useRef } from "react";
-import { StyleSheet, View, Dimensions } from "react-native";
-import PagerView from "react-native-pager-view";
+import { StyleSheet, View } from "react-native";
+import PagerView, {
+  type PagerViewOnPageSelectedEvent,
+  type PagerViewRef,
+} from "rtl-pager-view";
 import { Image } from "expo-image";
 import { MushafImages } from "../constants/MushafImages";
-
-const { width, height } = Dimensions.get("window");
 
 interface MushafPagerProps {
   initialPage: number; // 1-indexed (Mushaf page number)
@@ -17,21 +18,19 @@ export default function MushafPager({
   onPageChange,
   chapterPages,
 }: MushafPagerProps) {
-  const pagerRef = useRef<PagerView>(null);
+  const pagerRef = useRef<PagerViewRef>(null);
 
-  // Quran is RTL. We reverse the pages so the first page (lowest number) is on the "right"
-  const rtlPages = useMemo(() => [...chapterPages].reverse(), [chapterPages]);
-
-  // Find the index of the initial page in reversed rtlPages
+  // Pages stay in natural ascending Quran order; rtl-pager-view handles
+  // left-to-right page turning natively (RTL book reading order).
   const initialIndex = useMemo(() => {
-    const idx = rtlPages.indexOf(initialPage);
+    const idx = chapterPages.indexOf(initialPage);
     return idx >= 0 ? idx : 0;
-  }, [initialPage, rtlPages]);
+  }, [initialPage, chapterPages]);
 
-  const onPageSelected = (e: any) => {
+  const onPageSelected = (e: PagerViewOnPageSelectedEvent) => {
     const index = e.nativeEvent.position;
-    const mushafPage = rtlPages[index];
-    if (onPageChange) {
+    const mushafPage = chapterPages[index];
+    if (onPageChange && mushafPage !== undefined) {
       onPageChange(mushafPage);
     }
   };
@@ -42,9 +41,11 @@ export default function MushafPager({
         ref={pagerRef}
         style={styles.pager}
         initialPage={initialIndex}
+        layoutDirection="rtl"
+        offscreenPageLimit={1}
         onPageSelected={onPageSelected}
       >
-        {rtlPages.map((pageNumber) => (
+        {chapterPages.map((pageNumber) => (
           <View key={pageNumber} style={styles.page}>
             <View style={styles.imageWrapper}>
               <Image
@@ -74,8 +75,8 @@ const styles = StyleSheet.create({
   },
   page: {
     flex: 1,
-    width,
-    height,
+    width: "100%",
+    height: "100%",
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "#000",

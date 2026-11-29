@@ -1,0 +1,15 @@
+{
+  "name": "rtl-pager-view",
+  "version": "1.0.0",
+  "description": "Drop-in RTL-first PagerView replacement for React Native and Expo, built for authentic Mushaf (Quran) left-to-right page turning.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "license": "MIT",
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*",
+    "react-native-gesture-handler": "*",
+    "react-native-reanimated": "*",
+    "react-native-worklets": "*"
+  }
+}
