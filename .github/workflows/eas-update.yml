@@ -1,0 +1,104 @@
+name: EAS Update
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "EAS update channel (also selects matching EAS environment)"
+        required: true
+        default: "preview"
+        type: choice
+        options:
+          - preview
+          - production
+          - development
+      platform:
+        description: "Target platform"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - ios
+          - android
+      message:
+        description: "Update message (defaults to the latest git commit subject)"
+        required: false
+        default: ""
+        type: string
+      clear_cache:
+        description: "Clear Metro bundler cache before exporting"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eas-update-${{ inputs.channel }}-${{ inputs.platform }}
+  cancel-in-progress: false
+
+jobs:
+  eas-update:
+    name: Publish EAS Update (${{ inputs.channel }} / ${{ inputs.platform }})
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Verify EXPO_TOKEN secret
+        working-directory: .
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN secret is not set. Add it in repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Setup Expo and EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Publish EAS update
+        env:
+          UPDATE_CHANNEL: ${{ inputs.channel }}
+          UPDATE_PLATFORM: ${{ inputs.platform }}
+          UPDATE_MESSAGE: ${{ inputs.message }}
+          CLEAR_CACHE: ${{ inputs.clear_cache }}
+        run: |
+          MESSAGE="$UPDATE_MESSAGE"
+          if [ -z "$MESSAGE" ]; then
+            MESSAGE="$(git log -1 --pretty=%s)"
+          fi
+
+          ARGS=(
+            --channel "$UPDATE_CHANNEL"
+            --environment "$UPDATE_CHANNEL"
+            --platform "$UPDATE_PLATFORM"
+            --message "$MESSAGE"
+            --non-interactive
+          )
+
+          if [ "$CLEAR_CACHE" = "true" ]; then
+            ARGS+=(--clear-cache)
+          fi
+
+          eas update "${ARGS[@]}"
