@@ -2,6 +2,8 @@ import React, { useState, useMemo, useRef } from "react";
 import {
   View,
   Text,
+  TextInput,
+  Keyboard,
   StyleSheet,
   ScrollView,
   Pressable,
@@ -130,6 +132,50 @@ function LoopTab({
   const chapterInfo = ALL_CHAPTERS[selectedChapter - 1];
   const maxVerses = chapterInfo?.verses ?? 1;
 
+  const clamp = (val: number, min: number, max: number) =>
+    Math.max(min, Math.min(max, val));
+
+  const [draft, setDraft] = useState<{
+    field: "from" | "to";
+    text: string;
+  } | null>(null);
+
+  const finishEditing = () => {
+    setDraft(null);
+    Keyboard.dismiss();
+  };
+
+  const verseInput = (field: "from" | "to") => {
+    const value = field === "from" ? startVerse : endVerse;
+    return (
+      <TextInput
+        accessibilityLabel={t(field === "from" ? "hifz.from" : "hifz.to")}
+        style={[
+          loopStyles.stepValue,
+          { color: colors.textMain, padding: 0, height: 44 },
+        ]}
+        keyboardType="number-pad"
+        returnKeyType="done"
+        selectTextOnFocus
+        value={draft?.field === field ? draft.text : String(value)}
+        onChangeText={(text) => {
+          if (!/^\d*$/.test(text)) return;
+          setDraft({ field, text });
+          if (!text) return;
+
+          // Keep partial input visible while the loop always has a valid range.
+          if (field === "from") {
+            setStartVerse(clamp(Number(text), 1, endVerse));
+          } else {
+            setEndVerse(clamp(Number(text), startVerse, maxVerses));
+          }
+        }}
+        onBlur={() => setDraft((d) => (d?.field === field ? null : d))}
+        onSubmitEditing={finishEditing}
+      />
+    );
+  };
+
   const sheetAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const reciterSheetAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
@@ -164,6 +210,7 @@ function LoopTab({
   }, []);
 
   const openPicker = () => {
+    finishEditing();
     setChapterPickerVisible(true);
     Animated.parallel([
       Animated.spring(sheetAnim, {
@@ -196,6 +243,7 @@ function LoopTab({
   };
 
   const openReciterPicker = () => {
+    finishEditing();
     setReciterPickerVisible(true);
     Animated.parallel([
       Animated.spring(reciterSheetAnim, {
@@ -227,10 +275,8 @@ function LoopTab({
     ]).start(() => setReciterPickerVisible(false));
   };
 
-  const clamp = (val: number, min: number, max: number) =>
-    Math.max(min, Math.min(max, val));
-
   const handleStartLoop = async () => {
+    finishEditing();
     // 1. Check for connection
     const network = await Network.getNetworkStateAsync();
     if (!network.isConnected) {
@@ -304,6 +350,7 @@ function LoopTab({
           { paddingBottom: insets.bottom + 60 },
         ]}
         showsVerticalScrollIndicator={false}
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ gap: 20 }}>
@@ -436,9 +483,10 @@ function LoopTab({
                   ]}
                 >
                   <Pressable
-                    onPress={() =>
-                      setStartVerse((v) => clamp(v - 1, 1, endVerse))
-                    }
+                    onPress={() => {
+                      finishEditing();
+                      setStartVerse((v) => clamp(v - 1, 1, endVerse));
+                    }}
                     style={[
                       loopStyles.stepBtn,
                       { backgroundColor: withOpacity(colors.primary, 0.12) },
@@ -453,15 +501,12 @@ function LoopTab({
                       −
                     </Text>
                   </Pressable>
-                  <Text
-                    style={[loopStyles.stepValue, { color: colors.textMain }]}
-                  >
-                    {startVerse}
-                  </Text>
+                  {verseInput("from")}
                   <Pressable
-                    onPress={() =>
-                      setStartVerse((v) => clamp(v + 1, 1, endVerse))
-                    }
+                    onPress={() => {
+                      finishEditing();
+                      setStartVerse((v) => clamp(v + 1, 1, endVerse));
+                    }}
                     style={[
                       loopStyles.stepBtn,
                       { backgroundColor: withOpacity(colors.primary, 0.12) },
@@ -494,9 +539,10 @@ function LoopTab({
                   ]}
                 >
                   <Pressable
-                    onPress={() =>
-                      setEndVerse((v) => clamp(v - 1, startVerse, maxVerses))
-                    }
+                    onPress={() => {
+                      finishEditing();
+                      setEndVerse((v) => clamp(v - 1, startVerse, maxVerses));
+                    }}
                     style={[
                       loopStyles.stepBtn,
                       { backgroundColor: withOpacity(colors.primary, 0.12) },
@@ -511,15 +557,12 @@ function LoopTab({
                       −
                     </Text>
                   </Pressable>
-                  <Text
-                    style={[loopStyles.stepValue, { color: colors.textMain }]}
-                  >
-                    {endVerse}
-                  </Text>
+                  {verseInput("to")}
                   <Pressable
-                    onPress={() =>
-                      setEndVerse((v) => clamp(v + 1, startVerse, maxVerses))
-                    }
+                    onPress={() => {
+                      finishEditing();
+                      setEndVerse((v) => clamp(v + 1, startVerse, maxVerses));
+                    }}
                     style={[
                       loopStyles.stepBtn,
                       { backgroundColor: withOpacity(colors.primary, 0.12) },
